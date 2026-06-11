@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鉱物・岩石 クイズ 30種</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{background:#1a1d22;color:#e8eaee}
+.card{background:#252a31;border:1px solid #3b424c}
+.btn{background:#2f3640;border:1px solid #4a5260}
+.btn:hover{background:#3a4250}
+.btn.correct{background:#1f6b3d;border-color:#2bb05f}
+.btn.wrong{background:#6b2228;border-color:#b03a44}
+</style>
+</head>
+<body class="min-h-screen">
+<div class="max-w-3xl mx-auto p-4">
+  <header class="mb-4">
+    <h1 class="text-2xl font-bold">鉱物・岩石 クイズ 30種</h1>
+    <p class="text-sm text-slate-300">鉱物20種 + 岩石10種 ｜ 硬度・結晶系・色・用途・分類</p>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 mb-4" role="tablist">
+    <button class="tab btn px-3 py-1 rounded" data-tab="quiz">クイズ</button>
+    <button class="tab btn px-3 py-1 rounded" data-tab="list">一覧</button>
+    <button class="tab btn px-3 py-1 rounded" data-tab="fav">お気に入り</button>
+    <button class="tab btn px-3 py-1 rounded" data-tab="history">履歴</button>
+  </nav>
+
+  <section id="tab-quiz" class="card rounded-lg p-4">
+    <div class="flex flex-wrap gap-2 mb-3">
+      <label class="text-sm">モード:
+        <select id="mode" class="bg-slate-800 border border-slate-600 rounded px-2 py-1">
+          <option value="A">A 名前 → モース硬度（鉱物）</option>
+          <option value="B">B 名前 → 結晶系（鉱物）</option>
+          <option value="C">C 名前 → 主な色（全30種）</option>
+          <option value="D">D 名前 → 用途（全30種）</option>
+          <option value="E">E 岩石名 → 分類（岩石）</option>
+        </select>
+      </label>
+      <button id="start" class="btn px-3 py-1 rounded">10問スタート</button>
+    </div>
+
+    <div id="progress" class="text-sm text-slate-300 mb-2"></div>
+    <div id="crystal" class="mb-3 flex justify-center"></div>
+    <div id="question" class="text-lg font-semibold mb-2"></div>
+    <div id="choices" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3"></div>
+    <div id="feedback" class="text-sm min-h-[1.5rem]"></div>
+    <div id="result" class="hidden mt-3 p-3 bg-slate-800 rounded"></div>
+    <div class="mt-3 flex gap-2">
+      <button id="favBtn" class="btn px-3 py-1 rounded text-sm">★ お気に入り</button>
+      <button id="next" class="btn px-3 py-1 rounded text-sm hidden">次へ</button>
+    </div>
+  </section>
+
+  <section id="tab-list" class="card rounded-lg p-4 hidden">
+    <input id="search" placeholder="検索" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 mb-2">
+    <div id="list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[70vh] overflow-y-auto"></div>
+  </section>
+
+  <section id="tab-fav" class="card rounded-lg p-4 hidden">
+    <h2 class="font-semibold mb-2">お気に入り (最大30件)</h2>
+    <div id="favList"></div>
+  </section>
+
+  <section id="tab-history" class="card rounded-lg p-4 hidden">
+    <h2 class="font-semibold mb-2">正答率履歴 (直近30日)</h2>
+    <div id="history"></div>
+    <button id="clearHist" class="btn px-3 py-1 rounded text-sm mt-2">履歴クリア</button>
+  </section>
+
+  <footer class="text-xs text-slate-400 mt-6">データはローカル保存のみ。外部送信なし。</footer>
+</div>
+
+<script>
+const PREFIX = 'mineral-rocks-quiz-';
+
+// 鉱物 20種: 名前 / モース硬度 / 結晶系 / 主な色 / 用途
+const MIN = [
+ {name:"石英",mohs:7,crystal:"六方",color:"無色〜白",use:"宝石・水晶発振子・ガラス原料",kind:"鉱物"},
+ {name:"長石",mohs:6,crystal:"三斜",color:"白〜淡桃",use:"陶磁器原料・釉薬",kind:"鉱物"},
+ {name:"雲母",mohs:2.5,crystal:"単斜",color:"無色〜黒",use:"電気絶縁材・化粧品",kind:"鉱物"},
+ {name:"方解石",mohs:3,crystal:"三方",color:"無色〜白",use:"石灰原料・光学プリズム",kind:"鉱物"},
+ {name:"黄鉄鉱",mohs:6.5,crystal:"等軸",color:"真鍮黄色",use:"硫酸原料・標本",kind:"鉱物"},
+ {name:"蛍石",mohs:4,crystal:"等軸",color:"紫・緑・無色",use:"製鋼の融剤・光学レンズ",kind:"鉱物"},
+ {name:"ザクロ石",mohs:7,crystal:"等軸",color:"赤褐色",use:"宝石・研磨材",kind:"鉱物"},
+ {name:"角閃石",mohs:5.5,crystal:"単斜",color:"暗緑〜黒",use:"火成岩造岩鉱物・建材石材",kind:"鉱物"},
+ {name:"輝石",mohs:5.5,crystal:"単斜",color:"緑〜暗緑",use:"火成岩造岩鉱物・標本",kind:"鉱物"},
+ {name:"緑泥石",mohs:2.5,crystal:"単斜",color:"緑色",use:"変成岩構成鉱物・粘土材料",kind:"鉱物"},
+ {name:"滑石",mohs:1,crystal:"単斜",color:"白〜淡緑",use:"ベビーパウダー・耐火材",kind:"鉱物"},
+ {name:"石膏",mohs:2,crystal:"単斜",color:"無色〜白",use:"建材ボード・医療ギプス",kind:"鉱物"},
+ {name:"重晶石",mohs:3,crystal:"斜方",color:"無色〜白",use:"掘削泥水・X線遮蔽材",kind:"鉱物"},
+ {name:"蛇紋石",mohs:3.5,crystal:"単斜",color:"暗緑色",use:"装飾石材・古くは耐火材",kind:"鉱物"},
+ {name:"透角閃石",mohs:6,crystal:"単斜",color:"白〜淡緑",use:"変成岩標本・研究用",kind:"鉱物"},
+ {name:"燐灰石",mohs:5,crystal:"六方",color:"緑〜青",use:"肥料原料(リン酸)",kind:"鉱物"},
+ {name:"苦土橄欖石",mohs:6.5,crystal:"斜方",color:"黄緑色",use:"宝石(ペリドット)・耐火物",kind:"鉱物"},
+ {name:"緑簾石",mohs:6.5,crystal:"単斜",color:"黄緑色",use:"標本・宝石",kind:"鉱物"},
+ {name:"紅柱石",mohs:7.5,crystal:"斜方",color:"赤褐色",use:"耐火煉瓦原料",kind:"鉱物"},
+ {name:"藍晶石",mohs:5,crystal:"三斜",color:"青色",use:"耐火セラミックス",kind:"鉱物"}
+];
+
+// 岩石 10種: 名前 / 主な色 / 用途 / 分類
+const ROCK = [
+ {name:"花崗岩",color:"白〜淡桃",use:"建築石材・墓石",classification:"火成岩",kind:"岩石"},
+ {name:"玄武岩",color:"暗灰〜黒",use:"砕石・道路骨材",classification:"火成岩",kind:"岩石"},
+ {name:"石灰岩",color:"灰〜白",use:"セメント原料・建材",classification:"堆積岩",kind:"岩石"},
+ {name:"砂岩",color:"淡黄〜褐",use:"建材石材・砥石",classification:"堆積岩",kind:"岩石"},
+ {name:"泥岩",color:"灰〜黒",use:"瓦原料・粘土材料",classification:"堆積岩",kind:"岩石"},
+ {name:"凝灰岩",color:"淡灰〜緑",use:"石塀・耐火建材",classification:"堆積岩",kind:"岩石"},
+ {name:"安山岩",color:"灰色",use:"建材・庭石",classification:"火成岩",kind:"岩石"},
+ {name:"流紋岩",color:"淡灰〜赤",use:"砕石・装飾石材",classification:"火成岩",kind:"岩石"},
+ {name:"大理石",color:"白〜灰",use:"彫刻・内装石材",classification:"変成岩",kind:"岩石"},
+ {name:"片岩",color:"緑〜灰",use:"石垣・敷石",classification:"変成岩",kind:"岩石"}
+];
+
+const ITEMS = [...MIN, ...ROCK];
+
+const $ = id=>document.getElementById(id);
+function load(k,def){ try{return JSON.parse(localStorage.getItem(PREFIX+k))??def}catch(e){return def} }
+function save(k,v){ try{localStorage.setItem(PREFIX+k,JSON.stringify(v))}catch(e){} }
+
+let session = null;
+
+function tabs(){
+  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+    const t = b.dataset.tab;
+    ['quiz','list','fav','history'].forEach(x=>$('tab-'+x).classList.toggle('hidden', x!==t));
+    if(t==='list') renderList();
+    if(t==='fav') renderFav();
+    if(t==='history') renderHist();
+  }));
+}
+
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+// 結晶系別 7種類の幾何形状 SVG
+function drawCrystal(system){
+  const map = {
+    "等軸": `<polygon points="100,30 170,80 170,150 100,200 30,150 30,80" fill="#6da7d2" stroke="#cfe6f7" stroke-width="2"/>`,
+    "正方": `<polygon points="100,30 160,70 160,170 100,210 40,170 40,70" fill="#d2a76d" stroke="#f7d8ad" stroke-width="2"/>`,
+    "六方": `<polygon points="100,20 170,60 170,140 100,180 30,140 30,60" fill="#a7d26d" stroke="#daf7ad" stroke-width="2"/>`,
+    "三方": `<polygon points="100,30 180,180 20,180" fill="#d26da7" stroke="#f7adda" stroke-width="2"/>`,
+    "斜方": `<polygon points="60,40 160,40 180,180 40,180" fill="#d2cf6d" stroke="#f7f3ad" stroke-width="2"/>`,
+    "単斜": `<polygon points="50,40 170,60 150,200 30,180" fill="#a76dd2" stroke="#daadf7" stroke-width="2"/>`,
+    "三斜": `<polygon points="40,30 180,50 170,200 30,180" fill="#6dd2cf" stroke="#adf7f3" stroke-width="2"/>`
+  };
+  const shape = map[system] || map["等軸"];
+  return `<svg viewBox="0 0 220 230" width="200" height="200" role="img" aria-label="${system}晶系">
+    <rect width="220" height="230" fill="#1b1f25"/>
+    ${shape}
+    <text x="110" y="225" text-anchor="middle" font-size="14" fill="#cfe6f7">${system}晶系</text>
+  </svg>`;
+}
+
+function pickPool(mode){
+  if(mode==='A'||mode==='B') return MIN;
+  if(mode==='E') return ROCK;
+  return ITEMS;
+}
+
+function start(){
+  session = {mode:$('mode').value, idx:0, total:10, correct:0, current:null};
+  $('result').classList.add('hidden');
+  next();
+}
+
+function next(){
+  $('feedback').textContent=''; $('next').classList.add('hidden');
+  if(!session) return;
+  if(session.idx>=session.total){ finish(); return; }
+  session.idx++;
+  $('progress').textContent = `第 ${session.idx}/${session.total} 問 (正解 ${session.correct})`;
+  const mode = session.mode;
+  const p = pickPool(mode);
+  const item = p[Math.floor(Math.random()*p.length)];
+  let q, correct, choices, showCrystal=false;
+  if(mode==='A'){
+    q=`「${item.name}」のモース硬度は？`; correct=String(item.mohs);
+    const others = shuffle(MIN.filter(x=>x.mohs!==item.mohs)).slice(0,3).map(x=>String(x.mohs));
+    choices = [String(item.mohs), ...others];
+  } else if(mode==='B'){
+    q=`「${item.name}」の結晶系は？`; correct=item.crystal; showCrystal=true;
+    const systems = ["等軸","正方","六方","三方","斜方","単斜","三斜"].filter(s=>s!==item.crystal);
+    choices = [item.crystal, ...shuffle(systems).slice(0,3)];
+  } else if(mode==='C'){
+    q=`「${item.name}」の主な色は？`; correct=item.color;
+    const others = shuffle(ITEMS.filter(x=>x.color!==item.color)).slice(0,3).map(x=>x.color);
+    choices = [item.color, ...others];
+  } else if(mode==='D'){
+    q=`「${item.name}」の主な用途は？`; correct=item.use;
+    const others = shuffle(ITEMS.filter(x=>x.use!==item.use)).slice(0,3).map(x=>x.use);
+    choices = [item.use, ...others];
+  } else {
+    q=`「${item.name}」の分類は？`; correct=item.classification;
+    choices = ["火成岩","堆積岩","変成岩"];
+  }
+  choices = shuffle(choices);
+  session.current = {q, correct, choices, item};
+  $('question').textContent = q;
+  $('crystal').innerHTML = (showCrystal && item.crystal) ? drawCrystal(item.crystal) : '';
+  const div=$('choices'); div.innerHTML='';
+  choices.forEach(c=>{
+    const b = document.createElement('button');
+    b.className='btn px-3 py-2 rounded text-left';
+    b.textContent=c;
+    b.addEventListener('click',()=>answer(c,b));
+    div.appendChild(b);
+  });
+}
+
+function answer(c,btn){
+  const correct = session.current.correct;
+  const ok = c===correct;
+  document.querySelectorAll('#choices button').forEach(b=>{
+    b.disabled=true;
+    if(b.textContent===correct) b.classList.add('correct');
+    else if(b===btn) b.classList.add('wrong');
+  });
+  if(ok) session.correct++;
+  $('feedback').textContent = ok ? '正解！' : `不正解。正解: ${correct}`;
+  $('next').classList.remove('hidden');
+}
+
+function finish(){
+  const pct = Math.round(session.correct/session.total*100);
+  $('result').classList.remove('hidden');
+  $('result').textContent = `結果: ${session.correct}/${session.total} (${pct}%)`;
+  $('question').textContent=''; $('crystal').innerHTML=''; $('choices').innerHTML='';
+  const hist = load('history',[]);
+  const today = new Date().toISOString().slice(0,10);
+  hist.push({date:today, mode:session.mode, score:session.correct, total:session.total});
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-30);
+  save('history', hist.filter(h=>new Date(h.date)>=cutoff));
+  session = null;
+}
+
+$('start').addEventListener('click', start);
+$('next').addEventListener('click', next);
+
+$('favBtn').addEventListener('click',()=>{
+  if(!session?.current) return;
+  const item = session.current.item;
+  const fav = load('fav',[]);
+  if(fav.find(f=>f.name===item.name)){ alert('既に登録済'); return; }
+  if(fav.length>=30){ alert('上限30件'); return; }
+  fav.push(item); save('fav',fav); alert('追加しました');
+});
+
+function renderList(){
+  const q = ($('search').value||'').toLowerCase();
+  const div=$('list'); div.innerHTML='';
+  ITEMS.filter(x=>!q || x.name.includes(q)).forEach(x=>{
+    const el = document.createElement('div');
+    el.className='p-2 bg-slate-800 rounded';
+    if(x.kind==='鉱物'){
+      el.innerHTML=`<div class="font-semibold">${x.name} <span class="text-xs text-slate-400">[鉱物]</span></div>
+        <div class="text-xs text-slate-300">硬度: ${x.mohs} ｜ 結晶系: ${x.crystal} ｜ 色: ${x.color}</div>
+        <div class="text-xs text-slate-400">用途: ${x.use}</div>`;
+    } else {
+      el.innerHTML=`<div class="font-semibold">${x.name} <span class="text-xs text-slate-400">[岩石: ${x.classification}]</span></div>
+        <div class="text-xs text-slate-300">色: ${x.color}</div>
+        <div class="text-xs text-slate-400">用途: ${x.use}</div>`;
+    }
+    div.appendChild(el);
+  });
+}
+$('search').addEventListener('input', renderList);
+
+function renderFav(){
+  const fav = load('fav',[]);
+  const div=$('favList'); div.innerHTML='';
+  if(!fav.length){ div.textContent='まだありません'; return; }
+  fav.forEach((x,i)=>{
+    const el = document.createElement('div');
+    el.className='p-2 bg-slate-800 rounded mb-2 flex justify-between items-center';
+    el.innerHTML = `<span>${x.name} (${x.kind})</span>`;
+    const rm=document.createElement('button');
+    rm.className='btn px-2 py-1 rounded text-xs'; rm.textContent='削除';
+    rm.addEventListener('click',()=>{ const nf=load('fav',[]); nf.splice(i,1); save('fav',nf); renderFav(); });
+    el.appendChild(rm);
+    div.appendChild(el);
+  });
+}
+
+function renderHist(){
+  const hist = load('history',[]);
+  const div=$('history'); div.innerHTML='';
+  if(!hist.length){ div.textContent='まだありません'; return; }
+  const byDate={};
+  hist.forEach(h=>{ byDate[h.date]=byDate[h.date]||{s:0,t:0}; byDate[h.date].s+=h.score; byDate[h.date].t+=h.total; });
+  Object.keys(byDate).sort().reverse().forEach(d=>{
+    const o = byDate[d]; const pct=Math.round(o.s/o.t*100);
+    const el = document.createElement('div');
+    el.className='p-2 bg-slate-800 rounded mb-1 text-sm';
+    el.textContent = `${d}: ${o.s}/${o.t} (${pct}%)`;
+    div.appendChild(el);
+  });
+}
+$('clearHist').addEventListener('click',()=>{ if(confirm('履歴を消去？')){ save('history',[]); renderHist(); } });
+
+tabs();
+console.log('Minerals:', MIN.length, 'Rocks:', ROCK.length);
+</script>
+</body>
+</html>
